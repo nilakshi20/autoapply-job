@@ -68,6 +68,13 @@ class IdentityMatch(StrEnum):
     FUZZY = "fuzzy"
 
 
+class MatchCategory(StrEnum):
+    EXCELLENT = "excellent"
+    GOOD = "good"
+    MODERATE = "moderate"
+    NOT_RELEVANT = "not_relevant"
+
+
 class RunStatus(StrEnum):
     RUNNING = "running"
     SUCCEEDED = "succeeded"

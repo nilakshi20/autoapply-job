@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     HTTP_USER_AGENT: str = "AutoApplyAI/0.1 (personal job search)"
     HTTP_TIMEOUT_SECONDS: float = 20.0
 
+    # Private file storage (resumes, trained models, embedding-model cache).
+    # Never inside a public folder; ignored by git.
+    STORAGE_DIR: Path = Path(__file__).resolve().parents[2] / "storage"
+    MAX_RESUME_BYTES: int = 5 * 1024 * 1024
+
+    # Matching
+    EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
+
     # Scheduler
     DAILY_APPLY_LIMIT: int
 

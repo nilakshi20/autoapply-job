@@ -10,7 +10,8 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# App runtime data
+# App runtime data (resumes, models: private, never commit)
+backend/storage/
 backend/logs/*
 backend/uploads/*
 !backend/logs/.gitkeep

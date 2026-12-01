@@ -1,7 +1,10 @@
 from datetime import datetime
 
-from sqlalchemy import (Boolean, DateTime, ForeignKey, Index, Integer, String,
+from decimal import Decimal
+
+from sqlalchemy import (Boolean, DateTime, ForeignKey, Index, Integer, Numeric, String,
                         Text, UniqueConstraint, text)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base, TimestampMixin
@@ -9,7 +12,7 @@ from app.database.base import Base, TimestampMixin
 
 class Resume(TimestampMixin, Base):
     """Resume metadata. The file itself lives in private storage (never in git
-    or a public bucket); storage_key points to it. Parsing arrives in Phase D."""
+    or a public bucket); storage_key points to it."""
     __tablename__ = "resumes"
     __table_args__ = (
         UniqueConstraint("user_id", "sha256", name="uq_resumes_user_sha256"),
@@ -30,3 +33,8 @@ class Resume(TimestampMixin, Base):
     is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     parsed_text: Mapped[str | None] = mapped_column(Text)
     parsed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    parsed_skills: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    # Estimate from the dates in your work history (informational)
+    parsed_experience_years: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
+    parse_warning: Mapped[str | None] = mapped_column(String(500))

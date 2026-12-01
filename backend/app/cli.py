@@ -7,6 +7,11 @@
     python -m app.cli sources
     python -m app.cli sync                       # all enabled sources
     python -m app.cli sync --source-id 3
+    python -m app.cli upload-resume path/to/resume.pdf
+    python -m app.cli match                      # score jobs
+    python -m app.cli top -n 20 --why
+    python -m app.cli label 123 yes              # training data
+    python -m app.cli train
 """
 import argparse
 import getpass
@@ -128,6 +133,90 @@ def _sync(args) -> int:
     return 1 if failed and failed == len(sources) else 0
 
 
+def _upload_resume(args) -> int:
+    from pathlib import Path
+
+    from app.ml.resume_parser import InvalidResume
+    from app.services.resume_service import upload_resume
+    path = Path(args.path)
+    with SessionLocal() as db:
+        user = _user(db, args.email)
+        try:
+            r = upload_resume(db, user.id, path.name, path.read_bytes(), label=args.label)
+        except (InvalidResume, OSError) as e:
+            print(f"Error: {e}", file=sys.stderr)
+            return 1
+        db.commit()
+        print(f"Resume #{r.id} '{r.label}' stored privately (default).")
+        print(f"Skills found ({len(r.parsed_skills)}): {', '.join(r.parsed_skills) or '-'}")
+        print(f"Experience estimate from dates: {r.parsed_experience_years or 'not found'} years")
+        if r.parse_warning:
+            print(f"WARNING: {r.parse_warning}")
+    return 0
+
+
+def _match(args) -> int:
+    from app.services.matching_service import MatchingError, match_jobs
+    with SessionLocal() as db:
+        user = _user(db, args.email)
+        try:
+            s = match_jobs(db, user.id, force=args.force)
+        except MatchingError as e:
+            print(f"Error: {e}", file=sys.stderr)
+            return 1
+        print(f"Scored {s.scored} jobs ({s.unchanged} already up to date). {s.by_category}")
+        print("Model: " + (f"trained v{s.model_version}" if s.model_version else "rules only"))
+    return 0
+
+
+def _top(args) -> int:
+    from app.models import Job, JobMatch
+    with SessionLocal() as db:
+        user = _user(db, args.email)
+        rows = db.execute(select(JobMatch, Job).join(Job, Job.id == JobMatch.job_id)
+                          .where(JobMatch.user_id == user.id, Job.status != "closed")
+                          .order_by(JobMatch.score.desc()).limit(args.n)).all()
+        for m, j in rows:
+            print(f"job #{j.id:<6} {float(m.score):5.1f} {m.category:<12} {j.company_name[:18]:<18} "
+                  f"{j.title[:50]:<50} {(j.location or '')[:25]}")
+            if args.why:
+                print("        " + " | ".join(m.reasons))
+                if m.missing_skills:
+                    print(f"        missing: {', '.join(m.missing_skills)}")
+    return 0
+
+
+def _label(args) -> int:
+    from app.services.matching_service import MatchingError, label_counts, label_job
+    with SessionLocal() as db:
+        user = _user(db, args.email)
+        try:
+            label_job(db, user.id, args.job_id, args.verdict == "yes")
+        except MatchingError as e:
+            print(f"Error: {e}", file=sys.stderr)
+            return 1
+        db.commit()
+        print(f"Labelled. Totals: {label_counts(db, user.id)}")
+    return 0
+
+
+def _train(args) -> int:
+    from app.ml.classifier import NotEnoughLabels
+    from app.services.matching_service import train_model
+    with SessionLocal() as db:
+        user = _user(db, args.email)
+        try:
+            out = train_model(db, user.id, activate=True if args.activate else None)
+        except NotEnoughLabels as e:
+            print(f"Not trained: {e}", file=sys.stderr)
+            return 1
+        print(out.message)
+        for name, m in (("model (cross-validated)", out.model.metrics["cross_validation"]),
+                        ("rules baseline", out.model.metrics["rules_baseline"])):
+            print(f"  {name:<24} " + "  ".join(f"{k}={v}" for k, v in m.items()))
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -162,6 +251,35 @@ def main(argv=None) -> int:
     p.add_argument("--source-id", type=int)
     p.add_argument("--email")
     p.set_defaults(func=_sync)
+
+    p = sub.add_parser("upload-resume", help="Upload your resume (PDF/DOCX) and parse it")
+    p.add_argument("path")
+    p.add_argument("--label")
+    p.add_argument("--email")
+    p.set_defaults(func=_upload_resume)
+
+    p = sub.add_parser("match", help="Score jobs against your profile and resume")
+    p.add_argument("--force", action="store_true", help="Rescore everything")
+    p.add_argument("--email")
+    p.set_defaults(func=_match)
+
+    p = sub.add_parser("top", help="Show the best-matching open jobs")
+    p.add_argument("-n", type=int, default=20)
+    p.add_argument("--why", action="store_true", help="Show reasons and missing skills")
+    p.add_argument("--email")
+    p.set_defaults(func=_top)
+
+    p = sub.add_parser("label", help="Mark a job relevant or not (training data)")
+    p.add_argument("job_id", type=int)
+    p.add_argument("verdict", choices=["yes", "no"])
+    p.add_argument("--email")
+    p.set_defaults(func=_label)
+
+    p = sub.add_parser("train", help="Train + evaluate the relevance model on your labels")
+    p.add_argument("--activate", action="store_true",
+                   help="Use the new model even if it doesn't beat the rules")
+    p.add_argument("--email")
+    p.set_defaults(func=_train)
 
     args = parser.parse_args(argv)
     if args.command == "add-company" and bool(args.platform) != bool(args.identifier):

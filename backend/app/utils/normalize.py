@@ -139,6 +139,8 @@ _KNOWN_PLACES = (set(_CITY_ALIASES) | set(_CITY_ALIASES.values()) | NCR_CITIES
                  | {"mumbai", "pune", "hyderabad", "chennai", "kolkata", "bengaluru",
                     "ahmedabad", "jaipur", "chandigarh", "mohali", "indore", "kochi",
                     "coimbatore", "nagpur", "lucknow", "bhubaneswar", "delhi", "ncr"})
+# Indian cities/regions we recognise (used to tell India-remote from abroad-remote)
+INDIAN_PLACES = frozenset(_KNOWN_PLACES)
 _REMOTE_WORDS = {"remote", "wfh", "work from home", "anywhere", "worldwide",
                  "remote india", "india remote", "fully remote"}
 _DROP_PLACE_WORDS = {

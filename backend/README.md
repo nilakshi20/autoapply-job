@@ -59,6 +59,41 @@ others continue. Postings that disappear from a company's board are marked
 `closed`, and reopen if they come back. Adzuna listings must be shown with an
 "Adzuna" label linked to Adzuna (their terms); the dashboard will do that.
 
+## Matching (resume + AI/ML scoring)
+
+```bash
+python -m app.cli upload-resume path/to/resume.pdf   # PDF or DOCX, stored privately
+python -m app.cli match                              # score open jobs
+python -m app.cli top -n 20 --why                    # best matches with reasons
+python -m app.cli label 123 yes                      # teach it: relevant / not
+python -m app.cli train                              # after ~30+ labels (200 is better)
+```
+
+Each job gets a 0-100 score from five explainable parts:
+
+| Part | Weight | How |
+|---|---|---|
+| Role | 30% | Job title vs your target roles: sentence embeddings (all-MiniLM-L6-v2), fuzzy text, and role keywords (python, back end, AI, ML...) on engineering titles |
+| Semantic | 25% | Job description vs your resume + skills (embeddings) |
+| Skills | 25% | Share of the job's skills you have (from profile + resume); needs 5+ listed skills for a full score |
+| Experience | 10% | Job's years vs your range, or Senior/Lead/Staff in the title |
+| Location | 10% | Your cities (Delhi NCR covers Noida/Gurugram/...), remote only if India-based |
+
+Categories: Excellent 75+, Good 60+, Moderate 45+, else Not Relevant. Hard limits
+force Not Relevant whatever the score: wrong location, non-engineering job function
+(sales, product, recruiting...), a clearly different role, or 5+ years over your range.
+A listed salary below your minimum CTC costs 10 points.
+
+**Trained model:** label jobs and run `train`. A logistic-regression classifier is
+trained on your labels and evaluated by cross-validation against the plain rule
+score. It is switched on only if it does better (or with `--activate`). It then
+adjusts scores 50/50 with the rules but can never lift a hard-limited job. No model
+exists until you've trained one.
+
+Embeddings are cached per job, so a daily run only embeds new or changed postings.
+Jobs ruled out by location aren't embedded at all. The model (~90 MB) downloads
+once into `storage/model_cache/`.
+
 ## How duplicate prevention works
 
 | Layer | What it does | Where |

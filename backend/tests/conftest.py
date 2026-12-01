@@ -56,7 +56,8 @@ def SessionTest(engine):
     return sessionmaker(bind=engine, autoflush=False)
 
 
-_TABLES = ("application_events, applications, jobs, job_identities, job_sources, "
+_TABLES = ("job_matches, job_embeddings, job_labels, ml_models, "
+           "application_events, applications, jobs, job_identities, job_sources, "
            "companies, resumes, pipeline_runs, profiles, users")
 
 
@@ -67,6 +68,17 @@ def db(SessionTest, engine):
     session.close()
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {_TABLES} RESTART IDENTITY CASCADE"))
+
+
+@pytest.fixture(autouse=True)
+def _isolated_storage_and_embedder(tmp_path, monkeypatch):
+    """Files go to a temp folder (never real storage); matching uses a fast,
+    deterministic embedder instead of downloading the real model."""
+    from app.config.settings import settings
+    from app.services import matching_service
+    from tests.ml_helpers import FakeEmbedder
+    monkeypatch.setattr(settings, "STORAGE_DIR", tmp_path / "storage")
+    monkeypatch.setattr(matching_service, "default_embedder", lambda: FakeEmbedder())
 
 
 @pytest.fixture

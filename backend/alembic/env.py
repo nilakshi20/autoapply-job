@@ -14,11 +14,19 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# add your model's MetaData object here
-# for 'autogenerate' support
-# from myapp import mymodel
-# target_metadata = mymodel.Base.metadata
-target_metadata = None
+# Use the app's real DB URL (from backend/.env) instead of alembic.ini.
+# "%" is escaped because ConfigParser treats it as interpolation syntax
+# (quote_plus-encoded passwords can contain it).
+from app.database.db import DATABASE_URL  # noqa: E402
+
+if not config.get_main_option("sqlalchemy.url"):
+    config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
+
+# Model metadata for 'autogenerate'. Importing app.models registers all models.
+from app.database.base import Base  # noqa: E402
+import app.models  # noqa: E402,F401
+
+target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -57,6 +65,12 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
+    # Tests pass their own connection (to the test database) this way.
+    connection = config.attributes.get("connection")
+    if connection is not None:
+        _run_with(connection)
+        return
+
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
@@ -64,12 +78,16 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        context.configure(
-            connection=connection, target_metadata=target_metadata
-        )
+        _run_with(connection)
 
-        with context.begin_transaction():
-            context.run_migrations()
+
+def _run_with(connection) -> None:
+    context.configure(
+        connection=connection, target_metadata=target_metadata,
+        compare_type=True,
+    )
+    with context.begin_transaction():
+        context.run_migrations()
 
 
 if context.is_offline_mode():

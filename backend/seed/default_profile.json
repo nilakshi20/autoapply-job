@@ -1,0 +1,27 @@
+{
+  "target_roles": [
+    "AI/ML Engineer",
+    "Python Developer",
+    "Python Backend Developer",
+    "Generative AI Engineer",
+    "Agentic AI Developer"
+  ],
+  "skills": [
+    "Python", "FastAPI", "React.js",
+    "Machine Learning", "Scikit-learn",
+    "LLMs", "RAG", "AI Agents",
+    "LangChain", "LangGraph", "MCP",
+    "OpenAI API", "Gemini API",
+    "PostgreSQL", "MongoDB", "Redis",
+    "FAISS", "Vector Databases",
+    "AWS", "Docker",
+    "REST APIs", "SQLAlchemy",
+    "NLP", "Pandas", "NumPy"
+  ],
+  "preferred_locations": ["Noida", "Delhi NCR"],
+  "work_modes": ["remote", "office"],
+  "min_experience_years": 2,
+  "max_experience_years": 3,
+  "min_ctc_lpa": 8,
+  "daily_target": 50
+}

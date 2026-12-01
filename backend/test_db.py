@@ -1,16 +1,14 @@
 from sqlalchemy import text
 from app.database.db import engine
-from app.database.db import DATABASE_URL
 
-
-
+# Plain ASCII output: Windows consoles (cp1252) can't print emoji, which
+# previously made this script report a failure even when the DB was fine.
 try:
     with engine.connect() as connection:
-        result = connection.execute(text("SELECT version();"))
-        print("✅ Database Connected Successfully!")
-        print(result.scalar())
+        version = connection.execute(text("SELECT version();")).scalar()
 except Exception as e:
-    print("❌ Database Connection Failed!")
+    print("[FAIL] Database connection failed:")
     print(e)
-
-    print(DATABASE_URL)
+else:
+    print("[OK] Database connected successfully!")
+    print(version)
